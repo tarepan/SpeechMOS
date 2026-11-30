@@ -8,6 +8,50 @@ from torch import nn, Tensor
 import torch.nn.functional as F
 
 
+def migrate_legacy_weight_norm_state_dict(state_dict):
+    """Reconstruct plain Conv1d weights from FairSeq-era weight_norm checkpoints.
+
+    The inference model no longer wraps ``pos_conv`` with ``nn.utils.weight_norm``.
+    Older released checkpoints store ``weight_g``/``weight_v``; convert them to
+    the normalized ``weight`` so strict ``load_state_dict`` continues to work.
+    """
+    migrated = dict(state_dict)
+    prefixes = sorted({
+        key[:-len(".weight_g")]
+        for key in state_dict
+        if key.endswith(".weight_g")
+    })
+
+    for prefix in prefixes:
+        g_key = f"{prefix}.weight_g"
+        v_key = f"{prefix}.weight_v"
+        w_key = f"{prefix}.weight"
+        if g_key not in migrated or v_key not in migrated or w_key in migrated:
+            continue
+
+        weight_g = migrated[g_key]
+        weight_v = migrated[v_key]
+
+        # weight_norm's ``dim`` is the dimension kept by the norm; all other
+        # dimensions are reduced. Infer the kept dimension from the magnitude
+        # tensor shape so both Conv1d and Linear-style checkpoints are handled.
+        kept_dims = [dim for dim in range(weight_v.ndim) if weight_g.shape[dim] > 1]
+        if len(kept_dims) == 1:
+            norm_dims = tuple(dim for dim in range(weight_v.ndim) if dim != kept_dims[0])
+        elif not kept_dims:
+            norm_dims = tuple(range(weight_v.ndim))
+        else:
+            norm_dims = tuple(range(1, weight_v.ndim))
+
+        norm = weight_v.norm(p=2, dim=norm_dims, keepdim=True)
+        migrated[w_key] = weight_g * weight_v / norm.clamp_min(torch.finfo(weight_v.dtype).eps)
+
+        del migrated[g_key]
+        del migrated[v_key]
+
+    return migrated
+
+
 class Wav2Vec2Model(nn.Module):
     """Wav2Vev2."""
 
@@ -92,7 +136,7 @@ class TransformerEncoder(nn.Module):
         self.required_seq_len_multiple = 2
 
         self.pos_conv = nn.Sequential(*[
-            nn.utils.weight_norm(nn.Conv1d(feat, feat, kernel_size=128, padding=128//2, groups=16), name="weight", dim=2),
+            nn.Conv1d(feat, feat, kernel_size=128, padding=128//2, groups=16),
             SamePad(128),
             nn.GELU()
         ])
