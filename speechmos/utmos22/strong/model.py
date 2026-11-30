@@ -4,7 +4,7 @@ import torch
 from torch import nn, Tensor
 import torchaudio # pyright: ignore [reportMissingTypeStubs]
 
-from ..fairseq_alt import Wav2Vec2Model
+from ..fairseq_alt import Wav2Vec2Model, migrate_legacy_weight_norm_state_dict
 
 
 class UTMOS22Strong(nn.Module):
@@ -24,6 +24,11 @@ class UTMOS22Strong(nn.Module):
         self.judge_emb  = nn.Parameter(data=torch.empty(1, feat_judge_emb),  requires_grad=False)
         self.blstm = nn.LSTM(input_size=feat_cat, hidden_size=feat_rnn_h, batch_first=True, bidirectional=True)
         self.projection = nn.Sequential(nn.Linear(feat_rnn_h*2, feat_proj_h), nn.ReLU(), nn.Linear(feat_proj_h, 1))
+
+    def load_state_dict(self, state_dict, strict: bool = True, **kwargs):
+        """Load checkpoints created before the inference-only weight_norm removal."""
+        state_dict = migrate_legacy_weight_norm_state_dict(state_dict)
+        return super().load_state_dict(state_dict, strict=strict, **kwargs)
 
     def forward(self, wave: Tensor, sr: int) -> Tensor: # pylint: disable=invalid-name
         """wave-to-score :: (B, T) -> (B,) """
