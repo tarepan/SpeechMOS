@@ -56,12 +56,17 @@ Currently we provide below models:
 | Model        | specifier        | paper                         |
 |--------------|------------------|-------------------------------|
 | UTMOS strong | `utmos22_strong` | [Saeki (2022)][paper_utmos22] |
+| WV-MOS       | `wvmos`          | [WV-MOS repository][repo_wvmos] |
 
 
 ### Acknowlegements <!-- omit in toc -->
 - UTMOS
   - [paper][paper_utmos22]
   - [repository](https://github.com/sarulab-speech/UTMOS22)
+- WV-MOS
+  - [repository](https://github.com/AndreevP/wvmos)
+  - [checkpoint](https://zenodo.org/records/6201162)
 
 
 [paper_utmos22]: https://arxiv.org/abs/2204.02152
+[repo_wvmos]: https://github.com/AndreevP/wvmos
