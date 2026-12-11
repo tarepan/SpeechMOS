@@ -57,6 +57,11 @@ Currently we provide below models:
 |--------------|------------------|-------------------------------|
 | UTMOS strong | `utmos22_strong` | [Saeki (2022)][paper_utmos22] |
 
+## Language support
+
+The packaged `utmos22_strong` predictor is not an English-only interface. It takes raw 16 kHz waveforms as input, and the upstream UTMOS22 discussion reports use on languages beyond the training domain, including Japanese; the upstream OOD strong-model checkpoint was trained on Chinese data ([UTMOS22#20](https://github.com/sarulab-speech/UTMOS22/issues/20)). The OOD checkpoint is separate from the default checkpoint packaged in this repository.
+
+For the SpeechMOS checkpoint, maintainer feedback in [#24](https://github.com/tarepan/SpeechMOS/issues/24) confirms that English and Japanese both work well **when utterances are scored independently within each language**. Treat the scores as within-language naturalness rankings; cross-language score comparability, such as directly ranking an English utterance against a Japanese utterance, is not validated.
 
 ### Acknowlegements <!-- omit in toc -->
 - UTMOS
